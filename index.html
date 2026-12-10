@@ -468,7 +468,15 @@
 
     el.sheetLink = document.getElementById("sheetLink");
     el.fallback = document.getElementById("fallback");
-    if (CONFIG.sheetUrl) el.sheetLink.href = CONFIG.sheetUrl;
+    // スプレッドシートの案内は、社内向けの Apps Script の閲覧ページだけに出す。
+    // GitHub の公開ページ（CONFIG.sheetUrl が空）では、スプレッドシートの URL を出さない
+    const hasSheetLink = typeof CONFIG.sheetUrl === "string" && /^https:\/\/docs\.google\.com\//.test(CONFIG.sheetUrl);
+    if (hasSheetLink) {
+      el.sheetLink.href = CONFIG.sheetUrl;
+    } else {
+      el.fallback.textContent = "番号が変わらない・表示がおかしいときは、ページを再読み込みしてください。";
+      el.sheetLink = null;
+    }
 
     function schedule(ms) {
       clearTimeout(timer);
@@ -481,9 +489,6 @@
       inFlight = false;
       failures = 0;
       el.fallback.classList.remove("alert");
-      if (res && typeof res.sheetUrl === "string" && /^https:\/\/docs\.google\.com\//.test(res.sheetUrl)) {
-        el.sheetLink.href = res.sheetUrl;
-      }
       const history = cleanHistory(res && res.history);
       const rev = res && typeof res.rev === "number" ? res.rev : 0;
       if (rev !== lastRev) {
@@ -502,7 +507,9 @@
       failures += 1;
       if (!loadedOnce) el.curNum.textContent = "読み込めませんでした";
       if (failures >= 3) {
-        setConn("error", "番号を受け取れません。電波のよい所で再読み込みするか、下のスプレッドシートを開いてください。");
+        setConn("error", hasSheetLink
+          ? "番号を受け取れません。電波のよい所で再読み込みするか、下のスプレッドシートを開いてください。"
+          : "番号を受け取れません。電波のよい所で、ページを再読み込みしてください。");
         el.fallback.classList.add("alert");
       } else {
         setConn("offline", "受け取れませんでした。自動で取り直しています。");
