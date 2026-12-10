@@ -35,19 +35,24 @@
       -webkit-text-size-adjust: 100%;
     }
 
+    /* 1画面に収める：画面の高さいっぱいを縦に分け、番号の表が残りの高さを使う。
+       画面がとても低いとき（横向きなど）は、最低の高さを超えた分だけ縦に送れる */
     .page {
       max-width: 520px;
       margin: 0 auto;
-      padding: 0 10px calc(16px + env(safe-area-inset-bottom));
+      height: 100vh;
+      height: 100dvh;
+      min-height: 560px;
+      display: flex;
+      flex-direction: column;
+      padding: 0 8px calc(6px + env(safe-area-inset-bottom));
     }
 
-    /* 上部：いまの番号（下へ動かしても見えたまま） */
+    /* 上部：いまの番号 */
     .current {
-      position: sticky;
-      top: 0;
-      z-index: 5;
-      margin: 0 -10px 10px;
-      padding: calc(8px + env(safe-area-inset-top)) 12px 10px;
+      flex: 0 0 auto;
+      margin: 0 -8px 6px;
+      padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
       background: linear-gradient(180deg, var(--navy-mid) 0%, var(--navy-dark) 100%);
       border-bottom: 2px solid var(--gold);
       color: #ffffff;
@@ -78,24 +83,25 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      margin-top: 4px;
+      margin-top: 2px;
       line-height: 1;
+      min-height: clamp(48px, 9.5vh, 84px);
     }
 
     .cur-letter {
-      min-width: 52px;
-      padding: 6px 10px;
+      min-width: 44px;
+      padding: 4px 9px;
       border-radius: 10px;
       background: var(--gold);
       color: var(--navy-dark);
-      font-size: 32px;
+      font-size: clamp(22px, 4vh, 32px);
       font-weight: 900;
     }
 
     .cur-letter:empty { display: none; }
 
     .cur-num {
-      font-size: 88px;
+      font-size: clamp(48px, 9.5vh, 84px);
       font-weight: 900;
       color: #ffffff;
       font-variant-numeric: tabular-nums;
@@ -104,11 +110,10 @@
     }
 
     .cur-num.empty {
-      font-size: 28px;
+      font-size: 22px;
       color: #b7c3d9;
       text-shadow: none;
       letter-spacing: 0.04em;
-      padding: 24px 0;
     }
 
     .cur-num.pop {
@@ -122,30 +127,34 @@
     }
 
     .cur-info {
-      margin-top: 4px;
-      font-size: 13px;
+      margin-top: 2px;
+      font-size: 12px;
       font-weight: 800;
       color: #dbe4f5;
       font-variant-numeric: tabular-nums;
+      min-height: 1.3em;
     }
 
-    /* 番号の表 */
+    /* 番号の表：残りの高さいっぱいに広がり、15行を均等に分ける */
     .board {
+      flex: 1 1 auto;
+      min-height: 0;
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: auto repeat(15, minmax(0, 1fr));
       gap: 3px;
-      padding: 6px;
+      padding: 5px;
       border-radius: 12px;
       background: var(--card);
       border: 2px solid var(--gold);
     }
 
     .col-head {
-      padding: 4px 0;
+      padding: 2px 0;
       border-radius: 6px;
       background: linear-gradient(180deg, #163366 0%, #091730 100%);
       color: var(--gold);
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 900;
       text-align: center;
     }
@@ -154,12 +163,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      height: 32px;
+      min-height: 0;
       border-radius: 6px;
       border: 1.5px solid var(--cell-border);
       background: #ffffff;
       color: var(--cell-text);
-      font-size: 18px;
+      font-size: clamp(13px, 2.3vh, 18px);
       font-weight: 900;
       font-variant-numeric: tabular-nums;
     }
@@ -187,29 +196,41 @@
       100% { transform: scale(1); filter: brightness(1); }
     }
 
-    /* 出た順 */
+    /* 出た順：1行に収め、はみ出す分は横に送る（新しい順なので左端が最新） */
     .history {
-      margin-top: 10px;
-      padding: 8px;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 5px 8px;
       border-radius: 12px;
       background: var(--card);
     }
 
     .history h2 {
-      margin: 0 0 6px;
-      font-size: 13px;
+      flex: 0 0 auto;
+      margin: 0;
+      font-size: 12px;
       font-weight: 900;
       color: var(--muted);
     }
 
     .chips {
+      flex: 1 1 auto;
+      min-width: 0;
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
 
+    .chips::-webkit-scrollbar { display: none; }
+
     .chip {
-      padding: 3px 8px;
+      flex: 0 0 auto;
+      padding: 2px 8px;
       border-radius: 999px;
       border: 1.5px solid var(--cell-border);
       font-size: 14px;
@@ -229,14 +250,43 @@
       color: var(--muted);
     }
 
-    /* 接続の状態 */
+    /* 下の行：接続の状態と「最新にする」ボタン */
+    .footer {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
     .conn {
+      flex: 1 1 auto;
+      min-width: 0;
       display: flex;
       align-items: center;
       gap: 6px;
-      margin-top: 10px;
-      font-size: 12px;
+      font-size: 11px;
+      line-height: 1.35;
       color: #dbe4f5;
+    }
+
+    .reload-btn {
+      flex: 0 0 auto;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(180deg, #f7d060 0%, var(--gold-deep) 100%);
+      color: var(--navy-dark);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .reload-btn:active {
+      transform: translateY(1px);
+      filter: brightness(0.95);
     }
 
     .conn::before {
@@ -252,16 +302,17 @@
     .conn[data-status="offline"]::before { background: var(--warn); }
     .conn[data-status="error"]::before { background: var(--red); }
 
-    /* うまく見られないときにスプレッドシートを開く案内 */
+    /* うまく見られないときの案内（1〜2行の小さな帯） */
     .fallback {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
+      flex: 0 0 auto;
+      margin-top: 5px;
+      padding: 5px 10px;
+      border-radius: 10px;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.2);
       color: #dbe4f5;
-      font-size: 13px;
-      line-height: 1.6;
+      font-size: 11px;
+      line-height: 1.45;
     }
 
     .fallback a {
@@ -298,14 +349,17 @@
     <section id="board" class="board" aria-label="番号の表"></section>
 
     <section class="history">
-      <h2>出た順（新しい順）</h2>
+      <h2>出た順</h2>
       <div id="chips" class="chips"><span class="none">まだ抽選されていません</span></div>
     </section>
 
-    <div id="conn" class="conn" data-status="wait">接続しています…</div>
+    <div class="footer">
+      <div id="conn" class="conn" data-status="wait">接続しています…</div>
+      <button type="button" id="reloadBtn" class="reload-btn">↻ 最新にする</button>
+    </div>
 
     <div id="fallback" class="fallback">
-      番号が変わらない・表示がおかしいときは、
+      番号が変わらないときは「最新にする」を押すか、
       <a id="sheetLink" href="#" target="_blank" rel="noopener">スプレッドシートで見る</a>
       を開いてください。
     </div>
@@ -474,9 +528,25 @@
     if (hasSheetLink) {
       el.sheetLink.href = CONFIG.sheetUrl;
     } else {
-      el.fallback.textContent = "番号が変わらない・表示がおかしいときは、ページを再読み込みしてください。";
+      el.fallback.textContent = "番号が変わらない・表示がおかしいときは「最新にする」を押してください。";
       el.sheetLink = null;
     }
+
+    // 「最新にする」ボタン
+    // ・GitHub の公開ページ：ページごと読み直す（動きが止まったときも直る）
+    // ・Apps Script の閲覧ページ：その場ですぐ取りに行く（Apps Script のページは読み直すと開けないことがあるため）
+    el.reloadBtn = document.getElementById("reloadBtn");
+    el.reloadBtn.addEventListener("click", () => {
+      if (CONFIG.stateUrl) {
+        window.location.reload();
+        return;
+      }
+      failures = 0;
+      clearTimeout(timer);
+      timer = null;
+      setConn("wait", "確認しています…");
+      poll();
+    });
 
     function schedule(ms) {
       clearTimeout(timer);
@@ -509,7 +579,7 @@
       if (failures >= 3) {
         setConn("error", hasSheetLink
           ? "番号を受け取れません。電波のよい所で再読み込みするか、下のスプレッドシートを開いてください。"
-          : "番号を受け取れません。電波のよい所で、ページを再読み込みしてください。");
+          : "番号を受け取れません。電波のよい所で「最新にする」を押してください。");
         el.fallback.classList.add("alert");
       } else {
         setConn("offline", "受け取れませんでした。自動で取り直しています。");
