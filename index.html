@@ -302,7 +302,7 @@
     .conn[data-status="offline"]::before { background: var(--warn); }
     .conn[data-status="error"]::before { background: var(--red); }
 
-    /* うまく見られないときの案内（1〜2行の小さな帯） */
+    /* 下の案内（ちょうど2行：補助のページであること／変わらないときの手当て） */
     .fallback {
       flex: 0 0 auto;
       margin-top: 5px;
@@ -311,8 +311,15 @@
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.2);
       color: #dbe4f5;
-      font-size: 11px;
-      line-height: 1.45;
+      font-size: clamp(10px, 3vw, 12px);
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .fb-line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .fallback a {
@@ -359,9 +366,8 @@
     </div>
 
     <div id="fallback" class="fallback">
-      番号が変わらないときは「最新にする」を押すか、
-      <a id="sheetLink" href="#" target="_blank" rel="noopener">スプレッドシートで見る</a>
-      を開いてください。
+      <div class="fb-line">このページは、手元で番号を確かめるための補助です。</div>
+      <div class="fb-line" id="fbHelp">変わらないときは「最新にする」か<a id="sheetLink" href="#" target="_blank" rel="noopener">スプレッドシート</a>で確認</div>
     </div>
   </div>
 
@@ -459,11 +465,8 @@
         el.curLetter.textContent = letterOf(latest);
         el.curNum.textContent = String(latest);
         el.curNum.classList.remove("empty");
-        let info = `${history.length}個目　残り ${75 - history.length}個`;
-        if (isNew && typeof delaySec === "number" && delaySec >= 0 && delaySec < 600) {
-          info += `　（届くまで約${delaySec.toFixed(1)}秒）`;
-        }
-        el.curInfo.textContent = info;
+        // 届くまでの秒数は出さない（通信の具合で遅れが変わり、かえって気になるため。2026-12-10 ユーザー指定）
+        el.curInfo.textContent = `${history.length}個目　残り ${75 - history.length}個`;
       }
 
       cells.forEach((cell, n) => {
@@ -528,7 +531,7 @@
     if (hasSheetLink) {
       el.sheetLink.href = CONFIG.sheetUrl;
     } else {
-      el.fallback.textContent = "番号が変わらない・表示がおかしいときは「最新にする」を押してください。";
+      document.getElementById("fbHelp").textContent = "番号が変わらないときは「最新にする」を押してください。";
       el.sheetLink = null;
     }
 
