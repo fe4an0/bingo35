@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#07142b" />
+  <meta charset="UTF-8" />
+  <!-- Apps Script では <meta name="viewport"> と <title> は使われない。コード.gs の doGet で付けている -->
+  <title>35周年記念 大ビンゴ大会</title>
+  <style>
+    /* スマホで見る閲覧専用ページ。投影画面と同じ色（濃紺・金・赤）にそろえる */
+    :root {
+      --navy-dark: #07142b;
+      --navy-mid: #102a59;
+      --gold: #f5cc57;
+      --gold-deep: #d4a024;
+      --red: #d91e36;
+      --drawn-bg: #1e4b99;
+      --card: #ffffff;
+      --cell-border: #c5d2e6;
+      --cell-text: #9aa5b8;
+      --text: #0f1f3d;
+      --muted: #4b5d7a;
+      --ok: #1f9d57;
+      --warn: #f0a020;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--navy-dark);
+      color: var(--text);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .page {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 0 10px calc(16px + env(safe-area-inset-bottom));
+    }
+
+    /* 上部：いまの番号（下へ動かしても見えたまま） */
+    .current {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      margin: 0 -10px 10px;
+      padding: calc(8px + env(safe-area-inset-top)) 12px 10px;
+      background: linear-gradient(180deg, var(--navy-mid) 0%, var(--navy-dark) 100%);
+      border-bottom: 2px solid var(--gold);
+      color: #ffffff;
+      text-align: center;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: 0.04em;
+    }
+
+    .anniv {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #f7d060 0%, var(--gold-deep) 100%);
+      color: var(--navy-dark);
+      font-size: 10px;
+    }
+
+    .cur-main {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 4px;
+      line-height: 1;
+    }
+
+    .cur-letter {
+      min-width: 52px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--gold);
+      color: var(--navy-dark);
+      font-size: 32px;
+      font-weight: 900;
+    }
+
+    .cur-letter:empty { display: none; }
+
+    .cur-num {
+      font-size: 88px;
+      font-weight: 900;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      text-shadow: 0 0 18px rgba(255, 51, 77, 0.55);
+    }
+
+    .cur-num.empty {
+      font-size: 28px;
+      color: #b7c3d9;
+      text-shadow: none;
+      letter-spacing: 0.04em;
+      padding: 24px 0;
+    }
+
+    .cur-num.pop {
+      animation: pop 0.6s cubic-bezier(0.22, 1.35, 0.36, 1);
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.4); opacity: 0.2; color: var(--gold); }
+      60% { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .cur-info {
+      margin-top: 4px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #dbe4f5;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 番号の表 */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 3px;
+      padding: 6px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 2px solid var(--gold);
+    }
+
+    .col-head {
+      padding: 4px 0;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #163366 0%, #091730 100%);
+      color: var(--gold);
+      font-size: 18px;
+      font-weight: 900;
+      text-align: center;
+    }
+
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      border-radius: 6px;
+      border: 1.5px solid var(--cell-border);
+      background: #ffffff;
+      color: var(--cell-text);
+      font-size: 18px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cell.drawn {
+      background: var(--drawn-bg);
+      border-color: #091a3b;
+      color: #ffffff;
+    }
+
+    .cell.latest {
+      background: var(--red);
+      border-color: #ffe28a;
+      color: #ffffff;
+      box-shadow: 0 0 0 2px var(--red);
+    }
+
+    .cell.latest.flash {
+      animation: cellFlash 0.9s ease;
+    }
+
+    @keyframes cellFlash {
+      0% { transform: scale(1); filter: brightness(2); }
+      30% { transform: scale(1.25); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    /* 出た順 */
+    .history {
+      margin-top: 10px;
+      padding: 8px;
+      border-radius: 12px;
+      background: var(--card);
+    }
+
+    .history h2 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--muted);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1.5px solid var(--cell-border);
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chip.latest {
+      background: var(--red);
+      border-color: var(--red);
+      color: #ffffff;
+    }
+
+    .chips .none {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* 接続の状態 */
+    .conn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #dbe4f5;
+    }
+
+    .conn::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #8a93a3;
+      flex: 0 0 auto;
+    }
+
+    .conn[data-status="ok"]::before { background: var(--ok); }
+    .conn[data-status="offline"]::before { background: var(--warn); }
+    .conn[data-status="error"]::before { background: var(--red); }
+
+    /* うまく見られないときにスプレッドシートを開く案内 */
+    .fallback {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #dbe4f5;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .fallback a {
+      color: var(--gold);
+      font-weight: 900;
+    }
+
+    .fallback.alert {
+      background: #fff4d6;
+      border-color: var(--warn);
+      color: var(--text);
+    }
+
+    .fallback.alert a {
+      color: #9c5d00;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cur-num.pop, .cell.latest.flash { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="current" aria-live="polite">
+      <div class="title-row"><span class="anniv">35th ANNIVERSARY</span><span>大ビンゴ大会　いまの番号</span></div>
+      <div class="cur-main">
+        <span id="curLetter" class="cur-letter"></span>
+        <span id="curNum" class="cur-num empty">読み込み中…</span>
+      </div>
+      <div id="curInfo" class="cur-info">&nbsp;</div>
+    </section>
+
+    <section id="board" class="board" aria-label="番号の表"></section>
+
+    <section class="history">
+      <h2>出た順（新しい順）</h2>
+      <div id="chips" class="chips"><span class="none">まだ抽選されていません</span></div>
+    </section>
+
+    <div id="conn" class="conn" data-status="wait">接続しています…</div>
+
+    <div id="fallback" class="fallback">
+      番号が変わらない・表示がおかしいときは、
+      <a id="sheetLink" href="#" target="_blank" rel="noopener">スプレッドシートで見る</a>
+      を開いてください。
+    </div>
+  </div>
+
+  <script>
+    // 設定。Apps Script の中では コード.gs の doGet が埋め込む（スプレッドシートの URL・取りに行く間隔）。
+    // Google 以外の場所に置く版では tests\build_pages.js が stateUrl（ウェブアプリの URL＋?action=state）を書き込む
+    const CONFIG = {"stateUrl":"https://script.google.com/a/macros/comnet-network.co.jp/s/AKfycbxL6xhYvqjMTyRIRtADS2U7decj1iM2l-00Fm3PZzzpZ4xjC-CySNl3pbEh6q0LHOtrug/exec?action=state","sheetUrl":"","pollMs":3000};
+  </script>
+  <script>
+    "use strict";
+
+    const COLUMNS = [
+      { letter: "B", min: 1 },
+      { letter: "I", min: 16 },
+      { letter: "N", min: 31 },
+      { letter: "G", min: 46 },
+      { letter: "O", min: 61 }
+    ];
+
+    const el = {
+      curLetter: document.getElementById("curLetter"),
+      curNum: document.getElementById("curNum"),
+      curInfo: document.getElementById("curInfo"),
+      board: document.getElementById("board"),
+      chips: document.getElementById("chips"),
+      conn: document.getElementById("conn")
+    };
+
+    const cells = new Map();
+    let lastLatest = undefined; // 最初の表示では演出を出さない
+
+    function letterOf(n) {
+      for (let i = COLUMNS.length - 1; i >= 0; i--) {
+        if (n >= COLUMNS[i].min) return COLUMNS[i].letter;
+      }
+      return "";
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function formatTime(d) {
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    }
+
+    // 表（見出し＋1〜75）を作る。並びは投影画面と同じく、列ごとに上から下へ
+    function buildBoard() {
+      COLUMNS.forEach((c) => {
+        const h = document.createElement("div");
+        h.className = "col-head";
+        h.textContent = c.letter;
+        el.board.appendChild(h);
+      });
+      for (let r = 0; r < 15; r++) {
+        for (let c = 0; c < 5; c++) {
+          const n = COLUMNS[c].min + r;
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.textContent = String(n);
+          el.board.appendChild(cell);
+          cells.set(n, cell);
+        }
+      }
+    }
+
+    // 受け取った番号の並びを確かめる（1〜75 の重複しない整数だけ）
+    function cleanHistory(value) {
+      if (!Array.isArray(value)) return [];
+      const seen = new Set();
+      const out = [];
+      value.forEach((v) => {
+        const n = Number(v);
+        if (Number.isInteger(n) && n >= 1 && n <= 75 && !seen.has(n)) {
+          seen.add(n);
+          out.push(n);
+        }
+      });
+      return out;
+    }
+
+    // 画面を描き直す。delaySec は投影画面で出てから届くまでの目安（秒）。
+    // allowEffect が false のとき（開いた直後の読み込み）は演出を出さない
+    function render(history, delaySec, allowEffect) {
+      const latest = history.length > 0 ? history[history.length - 1] : null;
+      const drawn = new Set(history);
+      const isNew = allowEffect && lastLatest !== undefined && latest !== null && latest !== lastLatest;
+
+      if (latest === null) {
+        el.curLetter.textContent = "";
+        el.curNum.textContent = "まだ抽選されていません";
+        el.curNum.classList.add("empty");
+        el.curInfo.innerHTML = "&nbsp;";
+      } else {
+        el.curLetter.textContent = letterOf(latest);
+        el.curNum.textContent = String(latest);
+        el.curNum.classList.remove("empty");
+        let info = `${history.length}個目　残り ${75 - history.length}個`;
+        if (isNew && typeof delaySec === "number" && delaySec >= 0 && delaySec < 600) {
+          info += `　（届くまで約${delaySec.toFixed(1)}秒）`;
+        }
+        el.curInfo.textContent = info;
+      }
+
+      cells.forEach((cell, n) => {
+        cell.classList.toggle("latest", n === latest);
+        cell.classList.toggle("drawn", drawn.has(n) && n !== latest);
+        cell.classList.remove("flash");
+      });
+
+      if (isNew) {
+        el.curNum.classList.remove("pop");
+        void el.curNum.offsetWidth; // 演出を最初から再生する
+        el.curNum.classList.add("pop");
+        const cell = cells.get(latest);
+        if (cell) {
+          void cell.offsetWidth;
+          cell.classList.add("flash");
+        }
+        if (navigator.vibrate) navigator.vibrate(60);
+      }
+
+      el.chips.textContent = "";
+      if (history.length === 0) {
+        const none = document.createElement("span");
+        none.className = "none";
+        none.textContent = "まだ抽選されていません";
+        el.chips.appendChild(none);
+      } else {
+        history.slice().reverse().forEach((n, i) => {
+          const chip = document.createElement("span");
+          chip.className = "chip" + (i === 0 ? " latest" : "");
+          chip.textContent = `${letterOf(n)}-${n}`;
+          el.chips.appendChild(chip);
+        });
+      }
+
+      lastLatest = latest;
+    }
+
+    function setConn(status, text) {
+      el.conn.dataset.status = status;
+      el.conn.textContent = text;
+    }
+
+    /* ----------------------------------------------------------------------
+       番号を取りに行く（google.script.run で コード.gs の getState を呼ぶ）
+       ・間隔は CONFIG.pollMs に、スマホごとに 0〜1 秒の差を足す（呼び出しを重ねない）
+       ・画面を閉じている・裏に回している間は取りに行かない（Apps Script の同時に動ける数を使わない）
+       ・失敗が続いたら間隔を延ばし、スプレッドシートで見る案内を目立たせる
+       ---------------------------------------------------------------------- */
+    const pollMs = Math.max(1000, Number(CONFIG.pollMs) || 3000);
+    let timer = null;
+    let inFlight = false;
+    let failures = 0;
+    let loadedOnce = false;
+    let lastRev = null;
+
+    el.sheetLink = document.getElementById("sheetLink");
+    el.fallback = document.getElementById("fallback");
+    if (CONFIG.sheetUrl) el.sheetLink.href = CONFIG.sheetUrl;
+
+    function schedule(ms) {
+      clearTimeout(timer);
+      timer = null;
+      if (document.hidden) return;
+      timer = setTimeout(poll, ms);
+    }
+
+    function onState(res) {
+      inFlight = false;
+      failures = 0;
+      el.fallback.classList.remove("alert");
+      if (res && typeof res.sheetUrl === "string" && /^https:\/\/docs\.google\.com\//.test(res.sheetUrl)) {
+        el.sheetLink.href = res.sheetUrl;
+      }
+      const history = cleanHistory(res && res.history);
+      const rev = res && typeof res.rev === "number" ? res.rev : 0;
+      if (rev !== lastRev) {
+        let delaySec = null;
+        if (res && typeof res.updatedAt === "number") delaySec = (Date.now() - res.updatedAt) / 1000;
+        render(history, delaySec, loadedOnce);
+        lastRev = rev;
+      }
+      loadedOnce = true;
+      setConn("ok", `最新の状態です（${formatTime(new Date())} 確認）`);
+      schedule(pollMs + Math.floor(Math.random() * 1000));
+    }
+
+    function onFail() {
+      inFlight = false;
+      failures += 1;
+      if (!loadedOnce) el.curNum.textContent = "読み込めませんでした";
+      if (failures >= 3) {
+        setConn("error", "番号を受け取れません。電波のよい所で再読み込みするか、下のスプレッドシートを開いてください。");
+        el.fallback.classList.add("alert");
+      } else {
+        setConn("offline", "受け取れませんでした。自動で取り直しています。");
+      }
+      // 失敗が続くほど間隔を延ばす（最長15秒）
+      schedule(Math.min(15000, pollMs * Math.pow(2, failures)));
+    }
+
+    function poll() {
+      if (inFlight || document.hidden) return;
+
+      // Google 以外の場所に置いたとき：ウェブアプリの ?action=state を読む。
+      // Google のログイン情報（クッキー）を送らないので、スマホに残っているログインの影響を受けない
+      if (CONFIG.stateUrl) {
+        inFlight = true;
+        const controller = window.AbortController ? new AbortController() : null;
+        const timeoutId = setTimeout(() => controller && controller.abort(), 10000);
+        const sep = CONFIG.stateUrl.indexOf("?") >= 0 ? "&" : "?";
+        fetch(CONFIG.stateUrl + sep + "t=" + Date.now(), {
+          credentials: "omit",
+          cache: "no-store",
+          signal: controller ? controller.signal : undefined
+        })
+          .then((r) => {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then((res) => { clearTimeout(timeoutId); onState(res); })
+          .catch(() => { clearTimeout(timeoutId); onFail(); });
+        return;
+      }
+
+      // Apps Script の中で開いたとき
+      if (!window.google || !google.script || !google.script.run) {
+        onFail();
+        return;
+      }
+      inFlight = true;
+      google.script.run.withSuccessHandler(onState).withFailureHandler(onFail).getState();
+    }
+
+    // 画面に戻ってきたら、すぐ取りに行く
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearTimeout(timer);
+        timer = null;
+      } else {
+        poll();
+      }
+    });
+
+    buildBoard();
+    // 確かめ用：模擬のデータで描くときに呼ぶ
+    window.__bingoViewer = { render, setConn, cleanHistory, poll };
+    poll();
+  </script>
+</body>
+</html>
